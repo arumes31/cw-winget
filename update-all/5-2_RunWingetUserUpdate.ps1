@@ -105,7 +105,9 @@ if ($ActiveUsers.Count -eq 0) {
 $GlobalLogSummary = @()
 
 foreach ($LoggedOnUser in $ActiveUsers) {
-    Write-Host "Processing updates for session: $LoggedOnUser"
+    # Account names are not covered by the log sanitizer below; strip the same characters for output
+    $SafeUser = ($LoggedOnUser -replace "\\", "/") -replace "[^][a-zA-Z0-9\p{L}\p{N}\s.,:_/()+-]", ""
+    Write-Host "Processing updates for session: $SafeUser"
 
 $TaskName = "UserWingetUpdate_$(Get-Random)"
 $WorkDir = $null
@@ -118,7 +120,7 @@ try {
     New-UserWritableLogFile -Path $UserLogPath -Account $LoggedOnUser
 }
 catch {
-    Write-Warning "Failed to create protected working directory for ${LoggedOnUser}: $($_.Exception.Message)"
+    Write-Warning "Failed to create protected working directory for ${SafeUser}: $($_.Exception.Message)"
     if ($WorkDir -and (Test-Path -LiteralPath $WorkDir)) { Remove-Item -LiteralPath $WorkDir -Recurse -Force -ErrorAction SilentlyContinue }
     continue
 }
@@ -149,7 +151,7 @@ try {
         }
     }
 
-    Write-Output "Running user-scope upgrade for $LoggedOnUser..."
+    Write-Output "Running user-scope upgrade for $SafeUser..."
     
     # --- IGNORING LOGIC AND UPGRADE EXECUTION ---
     `$IgnoreFile = "C:\Windows\LTSvc\eworx\winget\ignoredprograms.txt"
@@ -269,11 +271,11 @@ $UserScriptContent | Out-File -FilePath $UserScriptPath -Encoding UTF8
             $CleanStr = $CleanStr -replace "[^][a-zA-Z0-9\p{L}\p{N}\s.,:_/()+-]", ""
             # Condense multiple spaces into one
             $CleanStr = $CleanStr -replace "\s{2,}", " "
-            $GlobalLogSummary += "[$LoggedOnUser]: $CleanStr"
+            $GlobalLogSummary += "[$SafeUser]: $CleanStr"
         }
     }
     catch {
-        Write-Warning "Failed to run User Winget update for ${LoggedOnUser}: $($_.Exception.Message)"
+        Write-Warning "Failed to run User Winget update for ${SafeUser}: $($_.Exception.Message)"
     }
     finally {
         if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
