@@ -136,6 +136,15 @@ function Lock-TempAdmin {
     catch { Start-Process net.exe -ArgumentList "user `"$Name`" /active:no" -NoNewWindow -Wait -ErrorAction SilentlyContinue }
 }
 
+# Same ignore list as update-all, matched case-insensitively as a substring of the package ID.
+# shortcut: only the ID is known here, so entries that match a display name alone are not caught; resolve the name via winget if that is ever needed.
+$IgnoreFile = "C:\Windows\LTSvc\eworx\winget\ignoredprograms.txt"
+if ($installapp -and (Test-Path -LiteralPath $IgnoreFile) -and (Get-Content -LiteralPath $IgnoreFile | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ -and $installapp.ToLower().Contains($_) })) {
+    Lock-TempAdmin -Name $Username
+    Write-Output "5|${Username}|Redacted|AppIgnored|Skipped $installapp because it matches the ignore list."
+    exit 0
+}
+
 $TaskName = "TempWingetTask_$(Get-Random)"
 # Per-run working folder that only SYSTEM and Administrators can write to. The elevated task runs the
 # generated script from here, so standard users must not be able to replace it or plant links for the log.

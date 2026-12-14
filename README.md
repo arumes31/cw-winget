@@ -34,6 +34,8 @@ The repository is organized into two distinct production workflows:
 * **Purpose**: Target, install, or update a **single specific application** using its unique WinGet Package ID (e.g., `Google.Chrome`, `Zoom.Zoom`).
 * **Input**: Driven by the ConnectWise Automate script variable `@installapp@`.
 * **Logic**: Verifies package availability in active WinGet sources before executing a silent installation.
+* **Fail closed**: Step 5-2 exits with an error when `@installapp@` is empty or was not replaced by CWA; it never falls back to upgrading all user apps.
+* **Exclusions**: An app whose Package ID matches the ignore list is skipped (result `AppIgnored`).
 
 ---
 
@@ -175,6 +177,7 @@ You can exclude specific applications from being updated automatically during th
   `C:\Windows\LTSvc\eworx\winget\ignoredprograms.txt`
 * **Format**: List one application name or WinGet Package ID per line.
 * **Match Style**: Case-insensitive substring matching. If any part of the App Name or App ID matches a row in `ignoredprograms.txt`, the application is skipped.
+  The `update-single-app` workflow only knows the requested Package ID, so list the ID (or a part of it) there.
 
 ### Example `ignoredprograms.txt`:
 ```text
@@ -197,6 +200,12 @@ You can safely test the entire end-to-end multi-step workflow locally on a test 
    .\Run-WingetAutomated.ps1
    ```
 4. The simulation script will sequentially execute the steps, inject the states, execute the Scheduled Tasks, display the sanitized real-time logs, and remove the temporary admin account upon completion.
+
+The regression tests for the single-app steps stub WinGet, scheduled tasks and account commands, so they change nothing on the machine. Run them under both shells:
+```powershell
+pwsh -File tests/SingleApp.Tests.ps1
+powershell.exe -File tests/SingleApp.Tests.ps1
+```
 
 ---
 
