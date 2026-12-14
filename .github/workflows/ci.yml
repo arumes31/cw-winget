@@ -55,3 +55,11 @@ jobs:
             $issues | Format-Table -AutoSize
             exit 1
           }
+
+      - name: Run regression tests (PowerShell 7, WinGet stubbed)
+        shell: pwsh
+        run: ./tests/SingleApp.Tests.ps1
+
+      - name: Run regression tests (Windows PowerShell 5.1, WinGet stubbed)
+        shell: powershell
+        run: ./tests/SingleApp.Tests.ps1
