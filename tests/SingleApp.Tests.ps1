@@ -4,6 +4,8 @@
 # working folder are replaced by recording stubs, and each step runs in a child process.
 # Usage: pwsh -File tests/SingleApp.Tests.ps1 ; powershell.exe -File tests/SingleApp.Tests.ps1
 
+# GitHub Actions presets 'Stop'; with it Windows PowerShell 5.1 turns the child's discarded stderr into a terminating error.
+$ErrorActionPreference = 'Continue'
 $Shell = (Get-Process -Id $PID).Path
 $ScriptDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'update-single-app'
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) ('cwwinget_' + [guid]::NewGuid().ToString('N'))
