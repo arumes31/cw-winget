@@ -1,14 +1,38 @@
-# <p align="center"><img src="project_logo.png" alt="ConnectWise Automate Winget Wrapper Logo" width="120" height="120" /><br>ConnectWise Automate WinGet Wrapper</p>
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+    <img src=".github/assets/banner-light.svg" alt="ConnectWise Automate + WinGet — Update Windows apps from a ConnectWise Automate workflow." width="100%">
+  </picture>
+</div>
+
+# ConnectWise Automate WinGet Wrapper
 
 [![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-blue.svg?style=flat-square)](https://docs.microsoft.com/en-us/powershell/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-lightgrey.svg?style=flat-square)](https://www.microsoft.com/windows)
 
-A robust, enterprise-grade wrapper designed to integrate **Windows Package Manager (WinGet)** with **ConnectWise Automate (CWA)**. 
+A robust, enterprise-grade wrapper designed to integrate **Windows Package Manager (WinGet)** with **ConnectWise Automate (CWA)**.
 
 Because ConnectWise Automate scripts execute under the **SYSTEM** security context, native WinGet commands fail due to the lack of an interactive user profile. This wrapper solves the limitation by creating a temporary, high-entropy administrative user, executing WinGet via a dynamically cleaned Scheduled Task, and streaming real-time sanitised logs back to ConnectWise Automate.
 
 ---
+
+## Quick start: check one app on a lab endpoint
+
+Use a Windows test endpoint with Windows PowerShell 5.1 and Windows Package Manager available to the test account. To check the tools without installing anything, run:
+
+```powershell
+$PSVersionTable.PSVersion
+winget --version
+```
+
+From the repository root, run the single-app regression suite; account, WinGet and scheduled-task calls are mocked:
+
+```powershell
+powershell.exe -NoProfile -File .\tests\SingleApp.Tests.ps1
+```
+
+For the first real CWA run, use `update-single-app` on one disposable endpoint. Set `installapp` to the exact package ID and inject it in **both** steps 5 and 5-2. Confirm that the selected app is the only one acted on and that step 6 runs even if an earlier step fails. The local simulation runner is not a dry run: it creates a temporary account and can install updates.
 
 ## 📖 Table of Contents
 1. [Workflow Options](#-workflow-options)
@@ -41,7 +65,7 @@ The repository is organized into two distinct production workflows:
 
 ## 🛠️ Architecture & Script Sequence
 
-To bypass the SYSTEM profile restriction securely, the wrapper executes in a transaction-like sequence of steps, passing state seamlessly using a delimited state token: 
+To bypass the SYSTEM profile restriction securely, the wrapper executes in a transaction-like sequence of steps, passing state seamlessly using a delimited state token:
 
 `Step|Username|Password|Result[|Logs]`
 
@@ -64,12 +88,12 @@ graph TD
 2. **`2_AddLocalAdmin.ps1`**: Adds the user to the local Administrators group using language-agnostic group SIDs.
 3. **`3_GrantLogonAsBatch.ps1`**: Updates local security policy (`secedit`) to grant the account `SeBatchLogonRight` permissions. The `secedit` templates are written to a per-run folder that only SYSTEM and Administrators can access (not the shared `C:\Windows\Temp`).
 4. **`4_EnableAccount.ps1`**: Enables the account so it is ready for task scheduling.
-5. **`5_RunWingetUpdate.ps1`**: 
+5. **`5_RunWingetUpdate.ps1`**:
    - Sets a fresh random password in-process and registers a transient Scheduled Task running as the temp account with elevated privileges.
    - The generated task script and its transcript live in a per-run folder (`C:\Windows\LTSvc\WingetWork_<guid>`, or `%ProgramData%` if LTSvc is missing) created with a protected SYSTEM/Administrators-only ACL and deleted afterwards.
    - As soon as the task finishes (or fails), the account password is scrambled and the account is disabled again.
    - Cleans the WinGet cache, resets source repositories, pulls updates, parses available updates, applies exclusions, and runs upgrades.
-6. **`5-2_RunWingetUserUpdate.ps1`**: 
+6. **`5-2_RunWingetUserUpdate.ps1`**:
    - Scans active interactive sessions (excluding system service accounts).
    - Dynamically registers user-level Scheduled Tasks running in the interactive user contexts to update user-profile scoped apps without triggering UAC prompts.
 7. **`6_DisableTempAdmin.ps1`**: Disables and then deletes the temp account, revokes its `SeBatchLogonRight` assignment, and removes its user profile.
@@ -155,7 +179,7 @@ Replicate the script execution sequence. For each step, use CWA's **Execute Powe
    * **Store Output In**: `%WingetState%`
 6. **Step 5-2: Run User-Scoped Update**
    * **Script File**: `5-2_RunWingetUserUpdate.ps1`
-   * **Parameters / Injected State**: Set state parameter using `'%WingetState%'`
+   * **Parameters / Injected State**: Set state parameter using `'%WingetState%'` and inject `%installapp%` when using the single-app script.
    * **Run Context**: SYSTEM (Registers task that runs in active user session)
    * **Store Output In**: `%WingetState%`
 7. **Step 6: Disable Temp Admin & Cleanup**
@@ -190,13 +214,12 @@ ClassicShell
 
 ## 🧪 Local Testing & Simulation
 
-You can safely test the entire end-to-end multi-step workflow locally on a test machine without ConnectWise Automate by using the master simulation script:
+To rehearse the real workflow without ConnectWise Automate, use the simulation runner only on a disposable Windows machine. It applies changes; use the mocked suite above when you only need a no-change check.
 
 1. Open PowerShell **as Administrator**.
 2. Navigate to either workflow directory (`/update-all` or `/update-single-app`).
 3. Execute the simulation runner:
    ```powershell
-   Set-ExecutionPolicy Bypass -Scope Process -Force
    .\Run-WingetAutomated.ps1
    ```
 4. The simulation script will sequentially execute the steps, inject the states, execute the Scheduled Tasks, display the sanitized real-time logs, and remove the temporary admin account upon completion.
