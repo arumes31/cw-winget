@@ -125,25 +125,9 @@ try {
             }
         }
         catch {
-            # Tier 3: Legacy command-line net user fallback
-            try {
-                net user $Username > $null 2>&1
-                if ($LASTEXITCODE -eq 0) {
-                    # User exists, update password
-                    $Proc = Start-Process net.exe -ArgumentList "user `"$Username`" `"$Password`"" -NoNewWindow -PassThru -Wait
-                    if ($Proc.ExitCode -ne 0) { throw "net user password update failed" }
-                    $Result = "PasswordUpdated"
-                }
-                else {
-                    # User does not exist, create (disabled)
-                    $Proc = Start-Process net.exe -ArgumentList "user `"$Username`" `"$Password`" /add /active:no /comment:`"$UserDescription`" /y" -NoNewWindow -PassThru -Wait
-                    if ($Proc.ExitCode -ne 0) { throw "net user add failed" }
-                    $Result = "UserCreated"
-                }
-            }
-            catch {
-                throw "Failed to manage user ${Username} via local accounts, ADSI, or net user: $($_.Exception.Message)"
-            }
+            # net.exe requires a password in its command line, which can be
+            # captured by process telemetry. Fail closed if both APIs fail.
+            throw 'Temporary account creation failed using LocalAccounts and ADSI.'
         }
     }
 
