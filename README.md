@@ -102,11 +102,11 @@ graph TD
 
 ## 🛡️ Advanced Enterprise Features
 
-### 🔌 Three-Tier Robust Account Management Fallback
-To solve the notorious fragility of the PowerShell `Microsoft.PowerShell.LocalAccounts` module under the **SYSTEM** context (which frequently throws database state/SAM errors like `0xC000000C` / `3221226252`), all account management operations (creation, group assignment, enabling, disabling) implement a resilient, three-tier fallback architecture:
+### 🔌 Account Management Fallbacks
+To solve the notorious fragility of the PowerShell `Microsoft.PowerShell.LocalAccounts` module under the **SYSTEM** context (which frequently throws database state/SAM errors like `0xC000000C` / `3221226252`), account operations first use modern cmdlets and then ADSI; operations that do not pass a password can fall back to legacy binaries:
 1. **Tier 1 (Modern Cmdlets)**: Utilizes native PowerShell cmdlets (`Get-LocalUser`, `New-LocalUser`, `Enable-LocalUser`, etc.) for modern, high-level execution.
 2. **Tier 2 (ADSI WinNT Provider)**: Bypasses native wrappers to invoke .NET Active Directory Service Interfaces (`[ADSI]"WinNT://..."`) directly at the operating system API level, bypassing SAM-related cmdlet bugs.
-3. **Tier 3 (Legacy Win32 Binaries)**: Employs standard legacy `net.exe` command-line utilities (`net user`, `net localgroup`) as a guaranteed fail-safe execution tier.
+3. **Tier 3 (Legacy Win32 Binaries)**: Employs standard legacy `net.exe` command-line utilities (`net user`, `net localgroup`) only for operations that do not take a password. Account creation or password setup fails closed if LocalAccounts and ADSI both fail; the password is never sent as a process argument.
 
 ### 🌎 Global & Non-English OS Support
 Standard scripts often fail on non-English Windows (e.g., German, Spanish, French) because system terms are localized. This wrapper uses deep Windows API compatibility:
@@ -216,13 +216,13 @@ ClassicShell
 
 To rehearse the real workflow without ConnectWise Automate, use the simulation runner only on a disposable Windows machine. It applies changes; use the mocked suite above when you only need a no-change check.
 
-1. Open PowerShell **as Administrator**.
+1. On a disposable test machine, put a trusted checkout in a directory that standard users cannot write to. Open Windows PowerShell 5.1 **as Administrator**.
 2. Navigate to either workflow directory (`/update-all` or `/update-single-app`).
 3. Execute the simulation runner:
    ```powershell
    .\Run-WingetAutomated.ps1
    ```
-4. The simulation script will sequentially execute the steps, inject the states, execute the Scheduled Tasks, display the sanitized real-time logs, and remove the temporary admin account upon completion.
+4. The simulation script will sequentially execute the steps, pass state as data, execute the Scheduled Tasks, display the sanitized real-time logs, and remove the temporary admin account upon completion.
 
 The regression tests for the single-app steps stub WinGet, scheduled tasks and account commands, so they change nothing on the machine. Run them under both shells:
 ```powershell
